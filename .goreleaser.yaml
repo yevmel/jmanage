@@ -1,0 +1,59 @@
+version: 2
+
+project_name: jmanage
+
+builds:
+  - id: jmanage
+    main: ./cmd/jmanage
+    binary: jmanage
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X jmanage/internal/app.version={{ .Version }}
+
+archives:
+  - id: default
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - README.md
+
+checksum:
+  name_template: checksums.txt
+
+release:
+  github:
+    owner: yevmel
+    name: jmanage
+    token: "{{ .Env.GITHUB_TOKEN }}"
+
+homebrew_casks:
+  - name: jmanage
+    binaries: [jmanage]
+    homepage: https://github.com/yevmel/jmanage
+    description: Manage JDK installations from the JetBrains JDK feed
+    repository:
+      owner: yevmel
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+    # Snapshots and prereleases do not update the tap.
+    skip_upload: auto
+    # Keep download URLs aligned with the cask version.
+    url:
+      template: "https://github.com/yevmel/jmanage/releases/download/v#{version}/jmanage_#{version}_{{ .Os }}_{{ .Arch }}.tar.gz"
+    hooks:
+      post:
+        # The binary is not notarized; without this, Gatekeeper blocks the first run.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/jmanage"]
+          end
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"
+
+changelog:
+  disable: true
