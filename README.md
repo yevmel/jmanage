@@ -189,3 +189,7 @@ The tests use local HTTP servers and fake JDKs. They do not download real JDKs o
 ## Disclaimer
 
 `jmanage` loads its list of JDKs from a feed published by JetBrains. This project and its author are not affiliated with, endorsed by, or sponsored by JetBrains in any way.
+
+## License
+
+`jmanage` is released under the [MIT License](LICENSE).
