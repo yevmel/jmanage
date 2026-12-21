@@ -18,8 +18,17 @@ archives:
   - id: default
     formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # Keep the local username out of the archives.
+    builds_info:
+      owner: root
+      group: root
+      mode: 0755
     files:
-      - README.md
+      - src: README.md
+        info:
+          owner: root
+          group: root
+          mode: 0644
 
 checksum:
   name_template: checksums.txt
