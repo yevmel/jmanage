@@ -61,6 +61,9 @@ release:
     owner: yevmel
     name: jmanage
     token: "{{ .Env.GITHUB_TOKEN }}"
+  # The WinGet pipe generates these files before the release is published.
+  extra_files:
+    - glob: ./dist/winget/manifests/**/*.yaml
 
 homebrew_casks:
   - name: jmanage
@@ -90,3 +93,20 @@ snapshot:
 
 changelog:
   disable: true
+
+# Generate WinGet manifests from the Windows ZIP archives. The manifests are
+# attached to the GitHub release by release.extra_files above. skip_upload
+# prevents GoReleaser from pushing to a separate manifest repository.
+winget:
+  - name: jmanage
+    publisher: yevmel
+    package_identifier: yevmel.jmanage
+    license: MIT
+    homepage: https://github.com/yevmel/jmanage
+    short_description: Manage JDK installations from the JetBrains JDK feed
+    ids: [windows]
+    skip_upload: true
+    # GoReleaser requires a repository name even when skip_upload is true.
+    repository:
+      owner: yevmel
+      name: jmanage

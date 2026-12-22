@@ -97,6 +97,16 @@ brew install yevmel/tap/jmanage
 
 Upgrade later with `brew upgrade jmanage`.
 
+### With WinGet (release manifest)
+
+Releases created with this configuration include the generated `yevmel.jmanage*.yaml` manifest files alongside the Windows ZIP archives. To install from a release, download all three manifest files into the same directory, then run:
+
+```powershell
+winget install --manifest <manifest-directory>
+```
+
+This uses a local manifest and does not submit the package to `microsoft/winget-pkgs`. Local manifest installation must be enabled by an administrator with `winget settings --enable LocalManifestFiles`. Registering a WinGet source is a separate step and is not configured by this release process.
+
 ### From a release
 
 Download the archive for your platform from the [releases page](https://github.com/yevmel/jmanage/releases), unpack it, and move the binary to a directory in your `PATH`. macOS and Linux use `.tar.gz`; Windows uses `.zip` and contains `jmanage.exe`.
