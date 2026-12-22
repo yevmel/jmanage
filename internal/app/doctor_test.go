@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -34,18 +35,20 @@ func TestDoctorReportsShadowedShims(t *testing.T) {
 	cfg := configureTestDirs(t)
 	createTestShims(t, cfg)
 	other := t.TempDir()
-	if err := os.WriteFile(filepath.Join(other, "java"), []byte("#!/bin/sh\n"), 0o755); err != nil {
+	shadowPath := testShimPath(other, "java")
+	if err := os.WriteFile(shadowPath, []byte("#!/bin/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("JAVA_HOME", "/tmp/jdk")
 	t.Setenv("PATH", other+string(os.PathListSeparator)+cfg.ShimsDir)
 	code, stdout, _ := runWorkflowCommand(t, "doctor")
-	if code != 1 || !strings.Contains(stdout, "✗ Shim for java: shadowed by "+filepath.Join(other, "java")) || !strings.Contains(stdout, "✓ Shim for javac: used") {
+	if code != 1 || !strings.Contains(stdout, "✗ Shim for java: shadowed by "+shadowPath) || !strings.Contains(stdout, "✓ Shim for javac: used") {
 		t.Fatalf("code = %d, stdout = %q", code, stdout)
 	}
 }
 
 func TestDoctorReportsMissingAndBrokenShims(t *testing.T) {
+	requireSymlinkSupport(t)
 	cfg := configureTestDirs(t)
 	if err := os.MkdirAll(cfg.ShimsDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -89,6 +92,16 @@ func TestDoctorReportsMissingJDK(t *testing.T) {
 	}
 }
 
+func TestPathContainsWindowsCaseInsensitive(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows path case folding")
+	}
+	root := t.TempDir()
+	if !pathContains(strings.ToUpper(root), root) || !pathContains(root, strings.ToUpper(root)) {
+		t.Fatal("Windows PATH entries with different case did not match")
+	}
+}
+
 func createTestShims(t *testing.T, cfg config.Config) {
 	t.Helper()
 	if err := ensureShimLinks(cfg); err != nil {
@@ -114,6 +127,7 @@ func TestDoctorFailingChecks(t *testing.T) {
 }
 
 func TestPathContainsCanonicalizesSymlinks(t *testing.T) {
+	requireSymlinkSupport(t)
 	root := t.TempDir()
 	realDirectory := filepath.Join(root, "real")
 	if err := os.Mkdir(realDirectory, 0o755); err != nil {

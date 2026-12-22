@@ -10,10 +10,12 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
 	"jmanage/internal/feed"
+	"jmanage/internal/platform"
 	"jmanage/internal/progress"
 	"jmanage/internal/versions"
 )
@@ -37,7 +39,7 @@ func (s *Service) Install(ctx context.Context, offer feed.Offer, reporter progre
 	if s.Store == nil {
 		return Result{}, fmt.Errorf("install service is not configured")
 	}
-	if offer.Package.PackageType != "targz" {
+	if offer.Package.PackageType != "targz" && offer.Package.PackageType != "zip" {
 		return Result{}, fmt.Errorf("unsupported package type %q for %s", offer.Package.PackageType, offer.Package.ArchiveFileName)
 	}
 	name, err := installationName(offer, s.Platform)
@@ -86,7 +88,11 @@ func (s *Service) Install(ctx context.Context, offer feed.Offer, reporter progre
 		}
 	}()
 	progress.Send(reporter, progress.Snapshot{Phase: "Extracting JDK"})
-	if err := extractTarGz(ctx, archivePath, stagingPath, offer.Package.PackageRootPrefix); err != nil {
+	extract := extractTarGz
+	if offer.Package.PackageType == "zip" {
+		extract = extractZip
+	}
+	if err := extract(ctx, archivePath, stagingPath, offer.Package.PackageRootPrefix); err != nil {
 		return Result{}, err
 	}
 	if err := os.Chmod(stagingPath, 0o755); err != nil {
@@ -96,7 +102,7 @@ func (s *Service) Install(ctx context.Context, offer feed.Offer, reporter progre
 	if javaHomeRelative != "" {
 		javaHome = filepath.Join(stagingPath, javaHomeRelative)
 	}
-	if err := validateJavaHome(javaHome); err != nil {
+	if err := validateJavaHomeForOS(javaHome, s.Platform.OS); err != nil {
 		return Result{}, err
 	}
 	if err := os.Rename(stagingPath, finalPath); err != nil {
@@ -228,20 +234,25 @@ func cleanRelativePrefix(prefix string) (string, error) {
 		return "", nil
 	}
 	clean := filepath.Clean(filepath.FromSlash(prefix))
-	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+	if filepath.IsAbs(clean) || platform.HasVolumeName(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("invalid archive relative path %q", prefix)
 	}
 	return clean, nil
 }
 
 func validateJavaHome(javaHome string) error {
-	java := filepath.Join(javaHome, "bin", "java")
+	return validateJavaHomeForOS(javaHome, runtime.GOOS)
+}
+
+func validateJavaHomeForOS(javaHome, goos string) error {
+	name := platform.ExecutableName(goos, "java")
+	java := filepath.Join(javaHome, "bin", name)
 	info, err := os.Stat(java)
 	if err != nil {
-		return fmt.Errorf("extracted JDK has no bin/java: %w", err)
+		return fmt.Errorf("extracted JDK has no bin/%s: %w", name, err)
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
-		return fmt.Errorf("extracted bin/java is not an executable file")
+	if !info.Mode().IsRegular() || (!platform.IsWindows(goos) && !platform.IsWindows(runtime.GOOS) && info.Mode().Perm()&0o111 == 0) {
+		return fmt.Errorf("extracted bin/%s is not an executable file", name)
 	}
 	return nil
 }

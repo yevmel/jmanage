@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -56,7 +57,11 @@ func TestEnvCommand(t *testing.T) {
 	if !strings.Contains(output, "PATH") {
 		t.Errorf("env output does not contain PATH")
 	}
-	if !strings.Contains(output, "$HOME") {
+	if runtime.GOOS == "windows" {
+		if !strings.Contains(output, "$env:Path") || !strings.Contains(output, "shims") {
+			t.Errorf("Windows env output does not contain PowerShell PATH setup: %q", output)
+		}
+	} else if !strings.Contains(output, "$HOME") {
 		t.Errorf("env output does not contain $HOME")
 	}
 	if !strings.Contains(output, "shims") {
@@ -83,7 +88,11 @@ func TestEnvCommandQuotesPath(t *testing.T) {
 	if code := Run(context.Background(), []string{"env"}, strings.NewReader(""), &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
 	}
-	if want := `export PATH="/opt/my shims:$PATH"`; !strings.Contains(stdout.String(), want) {
+	if runtime.GOOS == "windows" {
+		if !strings.Contains(stdout.String(), "$env:Path") || !strings.Contains(stdout.String(), "my shims") {
+			t.Fatalf("Windows stdout = %q", stdout.String())
+		}
+	} else if want := `export PATH="/opt/my shims:$PATH"`; !strings.Contains(stdout.String(), want) {
 		t.Fatalf("stdout = %q, want %q", stdout.String(), want)
 	}
 }

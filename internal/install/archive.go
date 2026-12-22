@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"jmanage/internal/platform"
 )
 
 func extractTarGz(ctx context.Context, archivePath, destination, rootPrefix string) error {
@@ -131,7 +133,11 @@ func relativeToRoot(name, root string) (string, error) {
 }
 
 func secureJoin(destination, rel string) (string, error) {
-	target := filepath.Join(destination, filepath.FromSlash(rel))
+	nativeRel := filepath.FromSlash(rel)
+	if filepath.IsAbs(nativeRel) || platform.HasVolumeName(nativeRel) {
+		return "", fmt.Errorf("archive path escapes extraction root: %q", rel)
+	}
+	target := filepath.Join(destination, nativeRel)
 	check, err := filepath.Rel(destination, target)
 	if err != nil || check == ".." || strings.HasPrefix(check, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("archive path escapes extraction root: %q", rel)

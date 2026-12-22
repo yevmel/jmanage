@@ -5,10 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
 
+	"jmanage/internal/platform"
 	"jmanage/internal/versions"
 )
 
@@ -30,7 +32,7 @@ func TestRunResolvesToolAndForwardsExecution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantPath := filepath.Join(javaHome, "bin", "java")
+	wantPath := filepath.Join(javaHome, "bin", platform.ExecutableName(runtime.GOOS, "java"))
 	if gotPath != wantPath {
 		t.Fatalf("executable = %q, want %q", gotPath, wantPath)
 	}
@@ -51,6 +53,7 @@ func TestRunWithoutCurrentSelection(t *testing.T) {
 }
 
 func TestEnsureLinksIsIdempotentAndRefusesRegularFiles(t *testing.T) {
+	requireShimSymlinks(t)
 	root := t.TempDir()
 	executable := filepath.Join(root, "jmanage")
 	if err := os.WriteFile(executable, []byte("binary"), 0o755); err != nil {
@@ -84,6 +87,7 @@ func TestEnsureLinksIsIdempotentAndRefusesRegularFiles(t *testing.T) {
 }
 
 func TestEnsureLinksSurviveHomebrewUpgrade(t *testing.T) {
+	requireShimSymlinks(t)
 	root := t.TempDir()
 	binLink := filepath.Join(root, "bin", "jmanage")
 	if err := os.MkdirAll(filepath.Dir(binLink), 0o755); err != nil {
@@ -147,7 +151,7 @@ func saveShimJDK(t *testing.T, store *versions.Store) versions.Metadata {
 		t.Fatal(err)
 	}
 	for _, tool := range []string{"java", "javac"} {
-		if err := os.WriteFile(filepath.Join(javaHome, "bin", tool), []byte("#!/bin/sh\n"), 0o755); err != nil {
+		if err := os.WriteFile(filepath.Join(javaHome, "bin", platform.ExecutableName(runtime.GOOS, tool)), []byte("#!/bin/sh\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -167,4 +171,11 @@ func contains(values []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func requireShimSymlinks(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation requires additional Windows privileges")
+	}
 }

@@ -72,6 +72,8 @@ func PlatformFor(goos, goarch string) (Platform, error) {
 		platform.OS = "macOS"
 	case "linux":
 		platform.OS = "linux"
+	case "windows":
+		platform.OS = "windows"
 	default:
 		return Platform{}, fmt.Errorf("unsupported operating system %q", goos)
 	}

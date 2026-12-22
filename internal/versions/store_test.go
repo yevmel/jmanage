@@ -94,7 +94,7 @@ func TestResolveRejectsAmbiguousInstalledVendors(t *testing.T) {
 
 func TestInstallPathValidation(t *testing.T) {
 	store := newTestStore(t)
-	for _, name := range []string{"../outside", "a/b", `a\\b`, ""} {
+	for _, name := range []string{"../outside", "a/b", `a\\b`, "C:outside", ""} {
 		if _, err := store.InstallPath(name); err == nil {
 			t.Errorf("InstallPath(%q) succeeded", name)
 		}
@@ -114,6 +114,15 @@ func TestListReturnsErrorForMalformedMetadata(t *testing.T) {
 	}
 	if _, err := store.List(); err == nil {
 		t.Fatal("expected malformed metadata error")
+	}
+}
+
+func TestJavaHomeRejectsVolumePath(t *testing.T) {
+	store := newTestStore(t)
+	metadata := testMetadata("openjdk-21", "21", 21)
+	metadata.JavaHomeRelative = "C:/outside"
+	if _, err := store.JavaHome(metadata); err == nil {
+		t.Fatal("expected volume-path error")
 	}
 }
 

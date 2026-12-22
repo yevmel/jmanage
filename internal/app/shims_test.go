@@ -7,6 +7,7 @@ import (
 )
 
 func TestInvokedPathPrefersStableLink(t *testing.T) {
+	requireSymlinkSupport(t)
 	root := t.TempDir()
 	executable := filepath.Join(root, "versioned", "jmanage")
 	link := filepath.Join(root, "bin", "jmanage")

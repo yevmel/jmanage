@@ -7,11 +7,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/charmbracelet/lipgloss"
 
 	"jmanage/internal/config"
+	"jmanage/internal/platform"
 	"jmanage/internal/shim"
 	"jmanage/internal/versions"
 )
@@ -74,12 +76,20 @@ func (a *App) runDoctor(ctx context.Context, args []string) error {
 
 // checkShimUsed reports whether running tool from PATH reaches the jmanage shim.
 func checkShimUsed(shimsDir, tool string) (bool, string) {
-	shimPath := filepath.Join(shimsDir, tool)
+	shimPath := filepath.Join(shimsDir, platform.ShimFileName(runtime.GOOS, tool))
 	if _, err := os.Lstat(shimPath); err != nil {
 		return false, "not created yet; install or select a JDK first"
 	}
-	if _, err := os.Stat(shimPath); err != nil {
-		return false, fmt.Sprintf("broken link %s; select a JDK in jmanage installed to repair it", shimPath)
+	target, err := shim.ShimTarget(shimPath)
+	if err != nil {
+		return false, fmt.Sprintf("invalid shim %s; select a JDK in jmanage installed to repair it", shimPath)
+	}
+	if _, err := os.Stat(target); err != nil {
+		kind := "broken shim"
+		if !platform.IsWindows(runtime.GOOS) {
+			kind = "broken link"
+		}
+		return false, fmt.Sprintf("%s %s; select a JDK in jmanage installed to repair it", kind, shimPath)
 	}
 	found, err := exec.LookPath(tool)
 	if err != nil && !errors.Is(err, exec.ErrDot) {
@@ -115,5 +125,9 @@ func canonicalPath(path string) string {
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		path = resolved
 	}
-	return filepath.Clean(path)
+	path = filepath.Clean(path)
+	if platform.IsWindows(runtime.GOOS) {
+		path = strings.ToLower(path)
+	}
+	return path
 }

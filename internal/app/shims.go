@@ -14,7 +14,7 @@ func ensureShimLinks(cfg config.Config) error {
 	if err != nil {
 		return fmt.Errorf("locate shim executable: %w", err)
 	}
-	return shim.EnsureLinks(cfg.ShimsDir, invokedPath(os.Args[0], executable), shim.DefaultTools)
+	return shim.EnsureShims(cfg.ShimsDir, invokedPath(os.Args[0], executable), shim.DefaultTools)
 }
 
 // invokedPath returns the path the user ran, falling back to executable.

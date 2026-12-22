@@ -41,15 +41,12 @@ func TestCommandWorkflowEndToEnd(t *testing.T) {
 		t.Fatalf("first install was not selected: %q", result.stdout)
 	}
 	assertFileContents(t, fixture.cfg.CurrentPath(), fixture.expectedName+"\n")
-	javaPath := filepath.Join(fixture.cfg.InstallDir, fixture.expectedName, "Contents", "Home", "bin", "java")
+	javaPath := testToolPath(filepath.Join(fixture.cfg.InstallDir, fixture.expectedName, "Contents", "Home"), "java")
 	if _, err := os.Stat(javaPath); err != nil {
 		t.Fatalf("installed java: %v", err)
 	}
 	for _, tool := range []string{"java", "javac"} {
-		info, err := os.Lstat(filepath.Join(fixture.cfg.ShimsDir, tool))
-		if err != nil || info.Mode()&os.ModeSymlink == 0 {
-			t.Fatalf("shim %s: info = %v, err = %v", tool, info, err)
-		}
+		assertTestShim(t, testShimPath(fixture.cfg.ShimsDir, tool))
 	}
 	code, stdout, _ = runWorkflowCommand(t, "installed")
 	if code != 0 || !strings.Contains(stdout, fixture.expectedName) {
@@ -286,7 +283,9 @@ func workflowArchive(t *testing.T) []byte {
 		mode int64
 	}{
 		{name: "jdk-21.0.2.jdk/Contents/Home/bin/java", body: "#!/bin/sh\necho fake-java\n", mode: 0o755},
+		{name: "jdk-21.0.2.jdk/Contents/Home/bin/java.exe", body: "fake-java-windows\n", mode: 0o755},
 		{name: "jdk-21.0.2.jdk/Contents/Home/bin/javac", body: "#!/bin/sh\necho fake-javac\n", mode: 0o755},
+		{name: "jdk-21.0.2.jdk/Contents/Home/bin/javac.exe", body: "fake-javac-windows\n", mode: 0o755},
 		{name: "jdk-21.0.2.jdk/Contents/Home/release", body: "JAVA_VERSION=\"21.0.2\"\n", mode: 0o644},
 	}
 	for _, file := range files {

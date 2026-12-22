@@ -76,15 +76,12 @@ func TestPresentOffersEnterInstallsSelectedOffer(t *testing.T) {
 	if !strings.Contains(stdout.String(), "Installed "+fixture.expectedName) {
 		t.Fatalf("stdout = %q", stdout.String())
 	}
-	javaPath := filepath.Join(fixture.cfg.InstallDir, fixture.expectedName, "Contents", "Home", "bin", "java")
+	javaPath := testToolPath(filepath.Join(fixture.cfg.InstallDir, fixture.expectedName, "Contents", "Home"), "java")
 	if _, err := os.Stat(javaPath); err != nil {
 		t.Fatalf("installed java: %v", err)
 	}
 	for _, tool := range []string{"java", "javac"} {
-		info, err := os.Lstat(filepath.Join(fixture.cfg.ShimsDir, tool))
-		if err != nil || info.Mode()&os.ModeSymlink == 0 {
-			t.Fatalf("shim %s: info = %v, err = %v", tool, info, err)
-		}
+		assertTestShim(t, testShimPath(fixture.cfg.ShimsDir, tool))
 	}
 }
 

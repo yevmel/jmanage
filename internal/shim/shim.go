@@ -6,11 +6,16 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"jmanage/internal/config"
+	"jmanage/internal/platform"
 	"jmanage/internal/versions"
 )
+
+// WrapperCommand is the internal command used by Windows wrapper shims.
+const WrapperCommand = "--shim"
 
 // DefaultTools are linked into the shims directory after installation.
 var DefaultTools = []string{"java", "javac"}
@@ -25,7 +30,8 @@ var knownTools = map[string]bool{
 
 // IsTool reports whether argv0 names a supported multicall tool.
 func IsTool(argv0 string) bool {
-	return knownTools[filepath.Base(argv0)]
+	tool, ok := platform.ToolFromExecutable(runtime.GOOS, argv0)
+	return ok && knownTools[tool]
 }
 
 // Run executes the selected JDK tool identified by argv0.
@@ -41,7 +47,10 @@ func Run(argv0 string, args []string) error {
 type execFunc func(executable string, args []string, environment []string) error
 
 func run(store *versions.Store, argv0 string, args []string, environment []string, execute execFunc) error {
-	tool := filepath.Base(argv0)
+	tool, ok := platform.ToolFromExecutable(runtime.GOOS, argv0)
+	if !ok || !knownTools[tool] {
+		return fmt.Errorf("invalid JDK tool name %q", filepath.Base(argv0))
+	}
 	if err := validateTool(tool); err != nil {
 		return err
 	}
@@ -53,7 +62,7 @@ func run(store *versions.Store, argv0 string, args []string, environment []strin
 	if err != nil {
 		return err
 	}
-	executable := filepath.Join(javaHome, "bin", tool)
+	executable := filepath.Join(javaHome, "bin", platform.ExecutableName(runtime.GOOS, tool))
 	info, err := os.Stat(executable)
 	if err != nil {
 		return fmt.Errorf("JDK tool %s: %w", executable, err)
@@ -72,6 +81,14 @@ func ExitCode(err error) (int, bool) {
 		return exitError.ExitCode(), true
 	}
 	return 0, false
+}
+
+// EnsureShims creates the platform-appropriate shims for the multicall binary.
+func EnsureShims(directory, executable string, tools []string) error {
+	if platform.IsWindows(runtime.GOOS) {
+		return EnsureWrappers(directory, executable, tools)
+	}
+	return EnsureLinks(directory, executable, tools)
 }
 
 // EnsureLinks creates or updates symbolic links to the multicall binary.
@@ -132,10 +149,22 @@ func validateTool(tool string) error {
 }
 
 func withJavaHome(environment []string, javaHome string) []string {
+	return withJavaHomeForOS(environment, javaHome, runtime.GOOS)
+}
+
+func withJavaHomeForOS(environment []string, javaHome, goos string) []string {
 	result := make([]string, 0, len(environment)+1)
 	replaced := false
 	for _, variable := range environment {
-		if strings.HasPrefix(variable, "JAVA_HOME=") {
+		key := variable
+		if index := strings.Index(variable, "="); index >= 0 {
+			key = variable[:index]
+		}
+		isJavaHome := key == "JAVA_HOME"
+		if platform.IsWindows(goos) {
+			isJavaHome = strings.EqualFold(key, "JAVA_HOME")
+		}
+		if isJavaHome {
 			if !replaced {
 				result = append(result, "JAVA_HOME="+javaHome)
 				replaced = true

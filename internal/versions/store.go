@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"jmanage/internal/feed"
+	"jmanage/internal/platform"
 )
 
 // ErrNoCurrent indicates that no JDK has been selected.
@@ -76,7 +77,7 @@ func (s *Store) JavaHome(metadata Metadata) (string, error) {
 		return installPath, nil
 	}
 	clean := filepath.Clean(rel)
-	if filepath.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+	if filepath.IsAbs(clean) || platform.HasVolumeName(clean) || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("invalid JAVA_HOME relative path %q", rel)
 	}
 	return filepath.Join(installPath, clean), nil
@@ -386,7 +387,7 @@ func validateName(name string) error {
 	if name == "" || name != strings.TrimSpace(name) || name == "." || name == ".." {
 		return fmt.Errorf("invalid JDK installation name %q", name)
 	}
-	if filepath.Base(name) != name || strings.ContainsAny(name, "/\\") || strings.ContainsRune(name, '\x00') {
+	if filepath.Base(name) != name || platform.HasVolumeName(name) || strings.ContainsAny(name, "/\\") || strings.ContainsRune(name, '\x00') {
 		return fmt.Errorf("invalid JDK installation name %q", name)
 	}
 	return nil

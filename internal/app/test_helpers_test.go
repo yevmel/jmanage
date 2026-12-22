@@ -3,10 +3,13 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 	"time"
 
 	"jmanage/internal/config"
+	"jmanage/internal/platform"
 	"jmanage/internal/versions"
 )
 
@@ -41,8 +44,10 @@ func saveTestJDK(t *testing.T, cfg config.Config, name, version string, major in
 	if err := os.MkdirAll(filepath.Join(javaHome, "bin"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(javaHome, "bin", "java"), []byte("#!/bin/sh\n"), 0o755); err != nil {
-		t.Fatal(err)
+	for _, tool := range []string{"java", "javac"} {
+		if err := os.WriteFile(testToolPath(javaHome, tool), []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if err := os.MkdirAll(installPath, 0o755); err != nil {
 		t.Fatal(err)
@@ -51,4 +56,34 @@ func saveTestJDK(t *testing.T, cfg config.Config, name, version string, major in
 		t.Fatal(err)
 	}
 	return metadata
+}
+
+func testToolPath(javaHome, tool string) string {
+	return filepath.Join(javaHome, "bin", platform.ExecutableName(runtime.GOOS, tool))
+}
+
+func testShimPath(directory, tool string) string {
+	return filepath.Join(directory, platform.ShimFileName(runtime.GOOS, tool))
+}
+
+func assertTestShim(t *testing.T, path string) {
+	t.Helper()
+	if platform.IsWindows(runtime.GOOS) {
+		data, err := os.ReadFile(path)
+		if err != nil || !strings.Contains(string(data), "jmanage wrapper") {
+			t.Fatalf("wrapper %s: data = %q, err = %v", path, data, err)
+		}
+		return
+	}
+	info, err := os.Lstat(path)
+	if err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("shim %s: info = %v, err = %v", path, info, err)
+	}
+}
+
+func requireSymlinkSupport(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation requires additional Windows privileges")
+	}
 }

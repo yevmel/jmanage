@@ -7,6 +7,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"jmanage/internal/versions"
@@ -21,6 +22,7 @@ type testTarEntry struct {
 }
 
 func TestExtractTarGzPreservesExecutableAndSafeSymlink(t *testing.T) {
+	requireArchiveSymlinks(t)
 	archive := buildTarGz(t, []testTarEntry{
 		{name: "jdk-21.jdk/Contents/Home/bin/java", body: "#!/bin/sh\n", typeflag: tar.TypeReg, mode: 0o755},
 		{name: "jdk-21.jdk/Contents/Home/lib/libjli.dylib", body: "dylib", typeflag: tar.TypeReg, mode: 0o644},
@@ -78,6 +80,7 @@ func TestExtractTarGzRejectsEscapingSymlink(t *testing.T) {
 }
 
 func TestExtractTarGzVerifiesChainedSymlinks(t *testing.T) {
+	requireArchiveSymlinks(t)
 	directory := testTarEntry{name: "jdk/a/b", typeflag: tar.TypeDir, mode: 0o755}
 	toRoot := testTarEntry{name: "jdk/a/b/up", linkname: "../..", typeflag: tar.TypeSymlink}
 	inside := testTarEntry{name: "jdk/file", body: "inside", typeflag: tar.TypeReg, mode: 0o644}
@@ -117,6 +120,7 @@ func TestExtractTarGzVerifiesChainedSymlinks(t *testing.T) {
 }
 
 func TestExtractTarGzRejectsSymlinkParent(t *testing.T) {
+	requireArchiveSymlinks(t)
 	archive := buildTarGz(t, []testTarEntry{
 		{name: "jdk-21.jdk/actual", body: "", typeflag: tar.TypeDir, mode: 0o755},
 		{name: "jdk-21.jdk/link", linkname: "actual", typeflag: tar.TypeSymlink},
@@ -195,5 +199,12 @@ func TestExtractTarGzFillsReadOnlyDirectories(t *testing.T) {
 	}
 	if _, err := os.Stat(destination); !os.IsNotExist(err) {
 		t.Fatalf("tree remains: %v", err)
+	}
+}
+
+func requireArchiveSymlinks(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("symlink creation requires additional Windows privileges")
 	}
 }

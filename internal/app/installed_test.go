@@ -125,9 +125,7 @@ func TestPresentInstalledEnterSetsCurrentJDK(t *testing.T) {
 		t.Fatalf("current = %#v, %v", current, err)
 	}
 	for _, tool := range []string{"java", "javac"} {
-		if _, err := os.Lstat(filepath.Join(cfg.ShimsDir, tool)); err != nil {
-			t.Fatalf("shim %s was not refreshed: %v", tool, err)
-		}
+		assertTestShim(t, testShimPath(cfg.ShimsDir, tool))
 	}
 }
 

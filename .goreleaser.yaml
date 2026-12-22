@@ -13,9 +13,20 @@ builds:
     flags: [-trimpath]
     ldflags:
       - -s -w -X jmanage/internal/app.version={{ .Version }}
+  - id: jmanage-windows
+    main: ./cmd/jmanage
+    binary: jmanage
+    env:
+      - CGO_ENABLED=0
+    goos: [windows]
+    goarch: [amd64, arm64]
+    flags: [-trimpath]
+    ldflags:
+      - -s -w -X jmanage/internal/app.version={{ .Version }}
 
 archives:
   - id: default
+    ids: [jmanage]
     formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     # Keep the local username out of the archives.
@@ -34,6 +45,13 @@ archives:
           owner: root
           group: root
           mode: 0644
+  - id: windows
+    ids: [jmanage-windows]
+    formats: [zip]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - src: README.md
+      - src: LICENSE
 
 checksum:
   name_template: checksums.txt
@@ -46,6 +64,7 @@ release:
 
 homebrew_casks:
   - name: jmanage
+    ids: [default]
     binaries: [jmanage]
     homepage: https://github.com/yevmel/jmanage
     description: Manage JDK installations from the JetBrains JDK feed

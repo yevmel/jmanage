@@ -1,6 +1,6 @@
 # jmanage
 
-`jmanage` is a command-line tool for managing JDKs on macOS and Linux. Browse the JDKs offered by many vendors in one searchable list, install one with a single key press, and switch the version behind `java` and `javac` whenever you need to.
+`jmanage` is a command-line tool for managing JDKs on macOS, Linux, and Windows. Browse the JDKs offered by many vendors in one searchable list, install one with a single key press, and switch the version behind `java` and `javac` whenever you need to.
 
 ```sh
 jmanage available   # find and install a JDK
@@ -44,11 +44,13 @@ JDKs that were installed by other means are not listed.
 
 ### `jmanage env`
 
-Prints the line that puts the `jmanage` versions of `java` and `javac` in your `PATH`. Add it to your `~/.bashrc` or `~/.zshrc`:
+Prints the snippet that puts the `jmanage` versions of `java` and `javac` in your `PATH`. On macOS and Linux, add it to your `~/.bashrc` or `~/.zshrc`:
 
 ```sh
 export PATH="$HOME/.jmanage/shims:$PATH"
 ```
+
+On Windows, `jmanage env` prints PowerShell and Command Prompt (batch) snippets for the shims directory.
 
 You only need to do this once. `jmanage` never edits your shell profile and does not set `JAVA_HOME` in your shell. If other tools rely on `JAVA_HOME`, set it yourself.
 
@@ -85,7 +87,7 @@ jmanage available | grep Corretto
 
 ## Installation
 
-`jmanage` runs on macOS and Linux, on amd64 and arm64.
+`jmanage` runs on macOS, Linux, and Windows, on amd64 and arm64.
 
 ### With Homebrew
 
@@ -97,11 +99,19 @@ Upgrade later with `brew upgrade jmanage`.
 
 ### From a release
 
-Download the archive for your platform from the [releases page](https://github.com/yevmel/jmanage/releases), unpack it, and move `jmanage` to a directory in your `PATH`. For example, on a Mac with Apple silicon:
+Download the archive for your platform from the [releases page](https://github.com/yevmel/jmanage/releases), unpack it, and move the binary to a directory in your `PATH`. macOS and Linux use `.tar.gz`; Windows uses `.zip` and contains `jmanage.exe`.
+
+For example, on a Mac with Apple silicon:
 
 ```sh
 tar -xzf jmanage_*_darwin_arm64.tar.gz
 mv jmanage /usr/local/bin/
+```
+
+On Windows, extract the ZIP in PowerShell and then move `jmanage.exe` to a directory already in your `PATH`:
+
+```powershell
+Expand-Archive jmanage_*_windows_amd64.zip -DestinationPath .
 ```
 
 The binaries are not notarized, so macOS may block one downloaded with a browser. To allow it, remove the quarantine attribute:
@@ -114,11 +124,13 @@ The Homebrew cask does this for you.
 
 ### From source
 
-[Build the binary](#building), then copy it to a directory in your `PATH`:
+[Build the binary](#building), then copy it to a directory in your `PATH`. On Unix:
 
 ```sh
 install -m 0755 bin/jmanage /usr/local/bin/jmanage
 ```
+
+On Windows, copy `bin/jmanage.exe` to a directory already in your `PATH`.
 
 ## How it works
 
@@ -127,17 +139,17 @@ install -m 0755 bin/jmanage /usr/local/bin/jmanage
 | Path | Content |
 | --- | --- |
 | `~/Library/Java/JavaVirtualMachines/` | Installed JDKs on macOS |
-| `~/.jmanage/jdks/` | Installed JDKs on Linux |
+| `~/.jmanage/jdks/` | Installed JDKs on Linux and Windows |
 | `~/.jmanage/installs/` | Metadata of installed JDKs |
 | `~/.jmanage/current` | Name of the current JDK |
-| `~/.jmanage/shims/` | Links for `java` and `javac` |
+| `~/.jmanage/shims/` | Shims for `java` and `javac` (`.cmd` wrappers on Windows) |
 | `~/.jmanage/jdks.json` | Cached list of available JDKs |
 
 ### Shims
 
-`~/.jmanage/shims/java` and `~/.jmanage/shims/javac` are symbolic links to `jmanage`. When run through one of them, `jmanage` starts the same tool from the current JDK with `JAVA_HOME` set to that JDK. Arguments, standard streams, other environment variables, and the exit status are preserved.
+On macOS and Linux, `~/.jmanage/shims/java` and `~/.jmanage/shims/javac` are symbolic links to `jmanage`. On Windows, `java.cmd` and `javac.cmd` are wrappers that invoke the stable `jmanage.exe` with an explicit tool name, so no symlink privileges are required. When run through either kind of shim, `jmanage` starts the same tool from the current JDK with `JAVA_HOME` set to that JDK. Arguments, standard streams, other environment variables, and the exit status are preserved.
 
-The links are created when you first install a JDK and refreshed each time you install or select one. If you move the `jmanage` binary, select a JDK in `jmanage installed` to repair them. Files in the shims directory that are not symbolic links are never overwritten.
+The shims are created when you first install a JDK and refreshed each time you install or select one. If you move the `jmanage` binary, select a JDK in `jmanage installed` to repair them. Unrelated files in the shims directory are never overwritten. Windows wrappers are intended for command shells; programs that bypass a shell and require an `.exe` shim need a native launcher instead.
 
 ### List of available JDKs
 
@@ -145,9 +157,9 @@ The list comes from the [JetBrains JDK feed](https://download.jetbrains.com/jdk/
 
 ### Installing a JDK
 
-Each download must match the SHA-256 checksum from the feed. Archives are checked for unsafe paths and links while being extracted, and a JDK is moved to its final location only once it is complete and contains an executable `bin/java`. Failed installations are cleaned up.
+Each download must match the SHA-256 checksum from the feed. Archives are checked for unsafe paths and links while being extracted, and a JDK is moved to its final location only once it is complete and contains an executable `bin/java` (`bin/java.exe` on Windows). Failed installations are cleaned up.
 
-Only `tar.gz` packages are supported.
+Both `tar.gz` and ZIP packages are supported. ZIP extraction accepts regular files and directories and rejects special entries such as symlinks. ZIP packages are recommended on Windows.
 
 ### Configuration
 
@@ -156,7 +168,7 @@ These environment variables override the defaults:
 | Variable | Purpose | Default |
 | --- | --- | --- |
 | `JMANAGE_STATE_DIR` | Metadata, selection, and cache | `~/.jmanage` |
-| `JMANAGE_INSTALL_DIR` | Installed JDKs | `~/Library/Java/JavaVirtualMachines` on macOS, `<state>/jdks` on Linux |
+| `JMANAGE_INSTALL_DIR` | Installed JDKs | `~/Library/Java/JavaVirtualMachines` on macOS, `<state>/jdks` on Linux and Windows |
 | `JMANAGE_SHIMS_DIR` | Shims | `<state>/shims` |
 | `JMANAGE_FEED_URL` | List of available JDKs | `https://download.jetbrains.com/jdk/feed/v1/jdks.json` |
 
@@ -166,13 +178,17 @@ Set them in your shell profile rather than for a single command, because the shi
 
 ### Building
 
-You need Go 1.27.4 or newer and Make.
+You need Go 1.27.4 or newer. Make is optional and provides the convenience targets below.
 
 ```sh
 make build
 ```
 
-The binary is written to `bin/jmanage`.
+The binary is written to `bin/jmanage`, or `bin/jmanage.exe` on Windows. On Windows, you can also build directly with Go:
+
+```sh
+go build -trimpath -o bin/jmanage.exe ./cmd/jmanage
+```
 
 ### Other tasks
 

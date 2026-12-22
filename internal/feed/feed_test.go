@@ -81,14 +81,26 @@ func TestCompareVersionsUsesNumericComponents(t *testing.T) {
 }
 
 func TestPlatformFor(t *testing.T) {
-	platform, err := PlatformFor("darwin", "arm64")
-	if err != nil {
-		t.Fatal(err)
+	tests := []struct {
+		goos, goarch string
+		want         Platform
+	}{
+		{goos: "darwin", goarch: "arm64", want: Platform{OS: "macOS", Arch: "aarch64"}},
+		{goos: "linux", goarch: "amd64", want: Platform{OS: "linux", Arch: "x86_64"}},
+		{goos: "windows", goarch: "amd64", want: Platform{OS: "windows", Arch: "x86_64"}},
+		{goos: "windows", goarch: "arm64", want: Platform{OS: "windows", Arch: "aarch64"}},
 	}
-	if platform != (Platform{OS: "macOS", Arch: "aarch64"}) {
-		t.Fatalf("platform = %#v", platform)
+	for _, test := range tests {
+		got, err := PlatformFor(test.goos, test.goarch)
+		if err != nil {
+			t.Errorf("PlatformFor(%q, %q): %v", test.goos, test.goarch, err)
+			continue
+		}
+		if got != test.want {
+			t.Errorf("PlatformFor(%q, %q) = %#v, want %#v", test.goos, test.goarch, got, test.want)
+		}
 	}
-	if _, err := PlatformFor("windows", "amd64"); err == nil {
+	if _, err := PlatformFor("plan9", "amd64"); err == nil {
 		t.Fatal("expected unsupported OS error")
 	}
 }
