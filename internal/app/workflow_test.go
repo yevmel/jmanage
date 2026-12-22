@@ -197,10 +197,11 @@ func newWorkflowFixture(t *testing.T, checksum string) *workflowFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture.offer, err = feed.Resolve(feedResult.Feed, "openjdk-21", platform)
-	if err != nil {
-		t.Fatal(err)
+	offers := feed.Compatible(feedResult.Feed, platform)
+	if len(offers) != 1 {
+		t.Fatalf("compatible offers = %d, want 1", len(offers))
 	}
+	fixture.offer = offers[0]
 	return fixture
 }
 

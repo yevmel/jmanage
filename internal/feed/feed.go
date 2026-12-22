@@ -112,60 +112,6 @@ func Compatible(feed *Feed, platform Platform) []Offer {
 	return offers
 }
 
-// Resolve finds an installation name, suggested SDK line, exact version, or alias.
-func Resolve(feed *Feed, query string, platform Platform) (Offer, error) {
-	offers := Compatible(feed, platform)
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return Offer{}, fmt.Errorf("JDK version must not be empty")
-	}
-
-	var folderMatches []Offer
-	var suggestedMatches []Offer
-	for _, offer := range offers {
-		if offer.Package.InstallFolderName != "" && query == offer.Package.InstallFolderName {
-			folderMatches = append(folderMatches, offer)
-		}
-		if strings.EqualFold(query, offer.JDK.SuggestedSDKName) {
-			suggestedMatches = append(suggestedMatches, offer)
-		}
-	}
-	if len(folderMatches) > 0 {
-		return uniqueOfferLine(query, folderMatches)
-	}
-	if len(suggestedMatches) > 0 {
-		return deduplicate(suggestedMatches)[0], nil
-	}
-
-	var exact []Offer
-	for _, offer := range offers {
-		if query == offerVersion(offer) || query == offer.JDK.Version {
-			exact = append(exact, offer)
-		}
-	}
-	if len(exact) > 0 {
-		return uniqueOfferLine(query, exact)
-	}
-
-	var matches []Offer
-	for _, offer := range offers {
-		if strconv.Itoa(offer.JDK.VersionMajor) == query {
-			matches = append(matches, offer)
-			continue
-		}
-		for _, alias := range offer.JDK.SharedIndexAliases {
-			if strings.EqualFold(query, alias) {
-				matches = append(matches, offer)
-				break
-			}
-		}
-	}
-	if len(matches) == 0 {
-		return Offer{}, fmt.Errorf("no JDK matching %q is available for %s/%s", query, platform.OS, platform.Arch)
-	}
-	return uniqueOfferLine(query, matches)
-}
-
 // SearchText returns the fields used by interactive filtering.
 func (o Offer) SearchText() string {
 	return strings.ToLower(strings.Join([]string{
@@ -193,51 +139,6 @@ func offerVersion(offer Offer) string {
 		return offer.Package.Version
 	}
 	return offer.JDK.Version
-}
-
-func uniqueOfferLine(query string, offers []Offer) (Offer, error) {
-	offers = deduplicate(offers)
-	first := offers[0]
-	key := offerLineKey(first)
-	var options []string
-	seenOptions := make(map[string]bool)
-	for _, offer := range offers {
-		if offerLineKey(offer) != key {
-			label := offer.JDK.SuggestedSDKName + " " + offerVersion(offer)
-			if !seenOptions[label] && len(options) < 5 {
-				options = append(options, strings.TrimSpace(label))
-				seenOptions[label] = true
-			}
-		}
-	}
-	if len(options) > 0 {
-		return Offer{}, fmt.Errorf("JDK query %q is ambiguous; use a suggested SDK name from jmanage available (%s)", query, strings.Join(options, ", "))
-	}
-	return first, nil
-}
-
-func offerLineKey(offer Offer) string {
-	if offer.JDK.SuggestedSDKName != "" {
-		return "name:" + strings.ToLower(offer.JDK.SuggestedSDKName)
-	}
-	return "vendor:" + strings.ToLower(offer.JDK.Vendor) + "\x00product:" + strings.ToLower(offer.JDK.Product)
-}
-
-func deduplicate(offers []Offer) []Offer {
-	seen := make(map[string]bool, len(offers))
-	result := make([]Offer, 0, len(offers))
-	for _, offer := range offers {
-		key := offer.Package.URL
-		if key == "" {
-			key = offer.Package.InstallFolderName + "\x00" + offerVersion(offer)
-		}
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		result = append(result, offer)
-	}
-	return result
 }
 
 // CompareVersions compares dotted numeric versions, returning -1, 0, or 1.

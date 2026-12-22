@@ -150,10 +150,11 @@ func newInstallFixture(t *testing.T, checksum string) *installFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixture.offer, err = feed.Resolve(feedResult.Feed, "21", platform)
-	if err != nil {
-		t.Fatal(err)
+	offers := feed.Compatible(feedResult.Feed, platform)
+	if len(offers) != 1 {
+		t.Fatalf("compatible offers = %d, want 1", len(offers))
 	}
+	fixture.offer = offers[0]
 	fixture.service = &Service{
 		Store:    fixture.store,
 		Platform: platform,
